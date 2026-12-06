@@ -20,6 +20,10 @@ const ErrorTypes = {
         constructor(msg) { super(msg); this.name = 'FileSizeError'; }
     },
 
+    InvalidJsonError : class extends Error {
+        constructor(msg) { super(msg); this.name = 'InvalidJsonError'; }
+    },
+
 }
 
 export default ErrorTypes;

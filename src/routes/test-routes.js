@@ -1,7 +1,7 @@
-import TestController from '#mvc-controllers/test-controller.js';
+import RootController from '#controllers/root-controller.js';
 
 export const testRoutes = [
 
-    { pattern: '/', method: 'GET', handler: TestController.index }
+    { pattern: '/', method: 'GET', handler: RootController.index }
     
 ];

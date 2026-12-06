@@ -8,12 +8,16 @@ import { vegetableRoutes } from "#routes/vegetable-routes.js";
 import { fruitRoutes } from "#routes/fruit-routes.js";
 import { authRoutes } from "#routes/auth-routes.js";
 import { clientRoutes } from "#routes/client-routes.js";
+import { fruitV2Routes } from '#routes/fruit-v2-routes.js';
+import PROBLEMS from '#configs/problems.js';
+import ResponseManager from '#utils/response-magager.js';
 
 // Par simplicité nous rassemblons les groupe de routes en une seule variable
 const routes = [
     ...testRoutes,
     ...vegetableRoutes,
     ...fruitRoutes,
+    ...fruitV2Routes,
     ...authRoutes,
     ...clientRoutes
 ];
@@ -29,6 +33,7 @@ const matchRoute = (req, res) => {
 
     const urlParts = res.locals.url.path.split('/').filter(Boolean);
     let routeExists = false;
+    const allowedMethods = new Set();
     
     for (const route of allRoutes) {
 
@@ -55,6 +60,7 @@ const matchRoute = (req, res) => {
 
         // Au minimum la route existe
         routeExists = true; 
+        allowedMethods.add(route.method);
 
         // La méthode de la route ne correspond pas
         if (route.method !== req.method) continue; 
@@ -67,19 +73,25 @@ const matchRoute = (req, res) => {
     }
         
     if(routeExists) {
-        
-        res.statusCode = 405;
-        res.setHeader('Content-Type', 'text/plain'); 
-        res.end( `The method ${req.method} is not allowed for route ${res.locals.url.path}`);       
+        res.setHeader('Allow', [...allowedMethods].join(', '));
+        ResponseManager.problem(
+            req,
+            res,
+            PROBLEMS.METHOD_NOT_ALLOWED,
+            `The method ${req.method} is not allowed for route ${res.locals.url.path}.`
+        );
         return false;
         
     } 
 
     if(!routeExists) {
        
-        res.statusCode = 404;
-        res.setHeader('Content-Type', 'text/plain'); 
-        res.end( `Route ${res.locals.url.path} does not exists.`);  
+        ResponseManager.problem(
+            req,
+            res,
+            PROBLEMS.NOT_FOUND,
+            `Route ${res.locals.url.path} does not exist.`
+        );
         return false;
 
     }

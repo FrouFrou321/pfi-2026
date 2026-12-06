@@ -1,4 +1,6 @@
-﻿const parseBody = async (req, res) => {
+import ErrorTypes from '#utils/error-types.js';
+
+const parseBody = async (req, res) => {
     if (res.locals.body && typeof res.locals.body === 'object') return res.locals.body;
 
     const chunks = [];
@@ -14,8 +16,13 @@
     try {
         res.locals.body = JSON.parse(raw);
     } catch {
-        res.locals.body = {};
+        throw new ErrorTypes.InvalidJsonError('Request body must be valid JSON.');
     }
+
+    if (res.locals.body === null || typeof res.locals.body !== 'object' || Array.isArray(res.locals.body)) {
+        throw new ErrorTypes.InvalidJsonError('Request body must be a JSON object.');
+    }
+
     return res.locals.body;
 };
 

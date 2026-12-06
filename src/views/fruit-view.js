@@ -1,3 +1,5 @@
+import { CDN_CONFIG } from '#configs';
+
 const FruitView = {
 
     single: (fruit) => {
@@ -8,7 +10,11 @@ const FruitView = {
             nom: fruit.nom,
             prix: fruit.prix,
             stock: fruit.stock,
-            origine: fruit.origine
+            origine: fruit.origine,
+            image: fruit.image,
+            imageUrl: fruit.image
+                ? new URL(encodeURIComponent(fruit.image), `${CDN_CONFIG.baseUrl}/`).href
+                : null
         };
 
     },

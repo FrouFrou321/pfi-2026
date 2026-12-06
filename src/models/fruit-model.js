@@ -1,5 +1,6 @@
 import pool from '#infrastructure/db.js';
 import { handleDBError } from '#tools';
+import MemoryCache from '#utils/memory-cache.js';
 
 const COLUMNS = {
     id: 'id',
@@ -7,13 +8,24 @@ const COLUMNS = {
     nom: 'name',
     prix: 'price',
     stock: 'stock',
-    origine: 'origin'
+    origine: 'origin',
+    image: 'picture'
 };
 const ALLOWED_DIRECTIONS = ['ASC', 'DESC'];
+const CACHE_PREFIX = 'fruits:list:';
+const CACHE_TTL_MS = 30_000;
+
+const invalidateFruitCache = (id) => {
+    MemoryCache.deleteByPrefix(CACHE_PREFIX);
+    if (id !== undefined) MemoryCache.delete(`fruits:item:${id}`);
+};
 
 const FruitModel = {
 
     selectAll: async (filters = {}, sortData = {}) => {
+        const cacheKey = `${CACHE_PREFIX}${JSON.stringify({ filters, sortData })}`;
+        const cached = MemoryCache.get(cacheKey);
+        if (cached.hit) return cached.value;
 
         try {
 
@@ -44,10 +56,11 @@ const FruitModel = {
                 orderBy = ' ORDER BY ' + sort.join(', ');
             }
 
-            const query = `SELECT id, category, name AS nom, price AS prix, stock, origin AS origine FROM fruit` + whereSql + orderBy;
+            const query = `SELECT id, category, name AS nom, price AS prix, stock, origin AS origine, picture AS image FROM fruit` + whereSql + orderBy;
 
             const rows = await pool.query(query, params);
 
+            MemoryCache.set(cacheKey, rows, CACHE_TTL_MS);
             return rows;
 
         } catch (err) {
@@ -59,6 +72,9 @@ const FruitModel = {
     },
 
     selectById: async (id) => {
+        const cacheKey = `fruits:item:${id}`;
+        const cached = MemoryCache.get(cacheKey);
+        if (cached.hit) return cached.value;
 
         try {
 
@@ -67,10 +83,11 @@ const FruitModel = {
             };
 
             const [row] = await pool.query(
-                'SELECT id, category, name AS nom, price AS prix, stock, origin AS origine FROM fruit WHERE id = :id',
+                'SELECT id, category, name AS nom, price AS prix, stock, origin AS origine, picture AS image FROM fruit WHERE id = :id',
                 params
             );
 
+            MemoryCache.set(cacheKey, row ?? null, CACHE_TTL_MS);
             return row;
 
         } catch (err) {
@@ -81,7 +98,7 @@ const FruitModel = {
 
     },
 
-    insertOne: async (category, nom, prix, stock, origine) => {
+    insertOne: async (category, nom, prix, stock, origine, image = null) => {
 
         try {
 
@@ -90,14 +107,16 @@ const FruitModel = {
                 nom,
                 prix,
                 stock,
-                origine
+                origine,
+                image
             };
 
             const result = await pool.query(
-                'INSERT INTO fruit (category, name, price, stock, origin) VALUES (:category, :nom, :prix, :stock, :origine)',
+                'INSERT INTO fruit (category, name, price, stock, origin, picture) VALUES (:category, :nom, :prix, :stock, :origine, :image)',
                 params
             );
 
+            invalidateFruitCache();
             return Number(result.insertId);
 
         } catch (err) {
@@ -126,6 +145,7 @@ const FruitModel = {
                 params
             );
 
+            if (result.affectedRows > 0) invalidateFruitCache(id);
             return result.affectedRows > 0;
 
         } catch (err) {
@@ -161,6 +181,7 @@ const FruitModel = {
 
             const result = await pool.query(query, params);
 
+            if (result.affectedRows > 0) invalidateFruitCache(id);
             return result.affectedRows > 0;
 
         } catch (err) {
@@ -184,6 +205,7 @@ const FruitModel = {
                 params
             );
 
+            if (result.affectedRows > 0) invalidateFruitCache(id);
             return result.affectedRows > 0;
 
         } catch (err) {

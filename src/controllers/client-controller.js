@@ -1,4 +1,4 @@
-import { FOLDERS, MIME_TYPES, UPLOAD_LIMIT, VALIDATOR_TYPES } from '#configs';
+import { CDN_CONFIG, FOLDERS, MIME_TYPES, UPLOAD_LIMIT, VALIDATOR_TYPES } from '#configs';
 import UserModel from '#models/user-model.js';
 import AuthenticationManager from '#utils/authentication-manager.js';
 import ErrorTypes from '#utils/error-types.js';
@@ -11,6 +11,12 @@ import parseBody from '#utils/parse-body.js';
 
 const CLIENT_LOGO_TYPES = [MIME_TYPES.AVIF, MIME_TYPES.WEBP];
 const CLIENT_LOGO_LIMITS = { ...UPLOAD_LIMIT, fileSize: 5 * 1024 * 1024 };
+const clientView = (client) => ({
+    ...client,
+    company_logo_url: client.company_logo
+        ? new URL(encodeURIComponent(client.company_logo), `${CDN_CONFIG.baseUrl}/`).href
+        : null
+});
 
 const parseClientUpload = async (req, res) => {
     try {
@@ -34,7 +40,7 @@ const ClientController = {
     index: async (req, res) => {
         try {
             const clients = await UserModel.selectClients();
-            ResponseManager.send(req, res, 200, clients);
+            ResponseManager.send(req, res, 200, clients.map(clientView));
             return true;
         } catch (err) {
             if (err instanceof ErrorTypes.DatabaseError) {
@@ -57,6 +63,9 @@ const ClientController = {
             password: { required: true, type: VALIDATOR_TYPES.STRING, min: 12 }
         });
 
+        if (typeof data.password === 'string' && data.password.length < 12) {
+            errors.password = 'min';
+        }
         if (!uploadedLogo) errors.logo = 'required';
         if (typeof data.companyName === 'string' && data.companyName.trim() === '') {
             errors.companyName = 'required';
@@ -122,6 +131,7 @@ const ClientController = {
             id,
             company_name: data.companyName.trim(),
             company_logo: companyLogo,
+            company_logo_url: new URL(encodeURIComponent(companyLogo), `${CDN_CONFIG.baseUrl}/`).href,
             email: data.email.trim().toLowerCase(),
             phone: data.phone?.trim() ?? null,
             revoked: 0,

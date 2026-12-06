@@ -9,6 +9,9 @@ import validateJwt from '#middlewares/validate-jwt.js';
 import validateKey from '#middlewares/validate-key.js';
 import authorizeRoute from '#middlewares/authorize-route.js';
 import { middlewarePipeline } from '#tools';
+import ErrorTypes from '#utils/error-types.js';
+import ResponseManager from '#utils/response-magager.js';
+import PROBLEMS from '#configs/problems.js';
 
 const PORT = 3010;
 
@@ -41,11 +44,18 @@ server.on('request', async (req, res) => {
 
     } catch (err) {
 
-        // Ici pas besoin de ResponseManager.problem
         console.log(err.message);
-        res.statusCode = 500;
-        res.setHeader('Content-Type', 'text/plain'); 
-        res.end('Internal Server Error');
+        if (res.headersSent) {
+            res.destroy(err);
+            return;
+        }
+
+        if (err instanceof ErrorTypes.InvalidJsonError) {
+            ResponseManager.problem(req, res, PROBLEMS.BAD_REQUEST, err.message);
+            return;
+        }
+
+        ResponseManager.problem(req, res, PROBLEMS.INTERNAL_SERVER_ERROR, 'Internal Server Error');
         return;
 
     }

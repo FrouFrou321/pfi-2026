@@ -1,5 +1,6 @@
 import pool from '../infrastructure/db.js';
 import { handleDBError } from '#tools';
+import MemoryCache from '#utils/memory-cache.js';
 
 const COLUMNS = {
     id: 'id',
@@ -11,10 +12,20 @@ const COLUMNS = {
     image: 'picture'
 };
 const ALLOWED_DIRECTIONS = ['ASC', 'DESC'];
+const CACHE_PREFIX = 'vegetables:list:';
+const CACHE_TTL_MS = 30_000;
+
+const invalidateVegetableCache = (id) => {
+    MemoryCache.deleteByPrefix(CACHE_PREFIX);
+    if (id !== undefined) MemoryCache.delete(`vegetables:item:${id}`);
+};
 
 const VegetableModel = {
 
     selectAll: async (filters = {}, sortData = {}) => {
+        const cacheKey = `${CACHE_PREFIX}${JSON.stringify({ filters, sortData })}`;
+        const cached = MemoryCache.get(cacheKey);
+        if (cached.hit) return cached.value;
 
         try {
 
@@ -49,6 +60,7 @@ const VegetableModel = {
 
             const rows = await pool.query(query, params);
 
+            MemoryCache.set(cacheKey, rows, CACHE_TTL_MS);
             return rows;
 
         } catch (err) {
@@ -60,6 +72,9 @@ const VegetableModel = {
     },
 
     selectById: async (id) => {
+        const cacheKey = `vegetables:item:${id}`;
+        const cached = MemoryCache.get(cacheKey);
+        if (cached.hit) return cached.value;
 
         try {
 
@@ -72,6 +87,7 @@ const VegetableModel = {
                 params
             );
 
+            MemoryCache.set(cacheKey, row ?? null, CACHE_TTL_MS);
             return row;
 
         } catch (err) {
@@ -100,6 +116,7 @@ const VegetableModel = {
                 params
             );
 
+            invalidateVegetableCache();
             return Number(result.insertId);
 
         } catch (err) {
@@ -129,6 +146,7 @@ const VegetableModel = {
                 params
             );
 
+            if (result.affectedRows > 0) invalidateVegetableCache(id);
             return result.affectedRows > 0;
 
         } catch (err) {
@@ -164,6 +182,7 @@ const VegetableModel = {
 
             const result = await pool.query(query, params);
 
+            if (result.affectedRows > 0) invalidateVegetableCache(id);
             return result.affectedRows > 0;
 
         } catch (err) {
@@ -187,6 +206,7 @@ const VegetableModel = {
                 params
             );
 
+            if (result.affectedRows > 0) invalidateVegetableCache(id);
             return result.affectedRows > 0;
 
         } catch (err) {

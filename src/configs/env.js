@@ -10,3 +10,11 @@ export const JWT_CONFIG = {
     secret: process.env.JWT_SECRET,
     lifespan: Number(process.env.JWT_LIFESPAN) || 900
 };
+
+export const API_CONFIG = {
+    baseUrl: (process.env.API_BASE_URL ?? 'https://api.pfi.com').replace(/\/+$/, '')
+};
+
+export const CDN_CONFIG = {
+    baseUrl: (process.env.CDN_BASE_URL ?? 'https://cdn.pfi.com').replace(/\/+$/, '')
+};

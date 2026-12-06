@@ -9,9 +9,6 @@ import FileManager from '#utils/file-manager.js';
 import PROBLEMS from '#configurations/problems.js';
 import { VALIDATOR_TYPES, FOLDERS, UPLOAD_LIMIT, UPLOAD_ALLOWED_TYPES } from '#configs';
 
-// import Redis from '#utils/redis.js';
-// import { REDIS_KEYS } from '#configs';
-
 const VegetableController = {
 
     index: async (req, res) => {
@@ -161,6 +158,14 @@ const VegetableController = {
             return true;
 
         } catch (err) {
+            if (err instanceof ErrorTypes.MimeTypeError) {
+                ResponseManager.problem(req, res, PROBLEMS.UNSUPPORTED_MEDIA_TYPE, err.message);
+                return false;
+            }
+            if (err instanceof ErrorTypes.FileSizeError) {
+                ResponseManager.problem(req, res, PROBLEMS.CONTENT_TOO_LARGE, err.message);
+                return false;
+            }
             if (err instanceof ErrorTypes.DuplicateEntryError) {
                 ResponseManager.problem(
                     req,
@@ -282,7 +287,8 @@ const VegetableController = {
     },
 
     modify: async (req, res) => {
-
+        let destinationFilename;
+        let updated = false;
         try {
             const rawId = res.locals.url?.params?.id ?? res.locals.route?.params?.id;
             const id = Number(rawId);
@@ -290,10 +296,20 @@ const VegetableController = {
                 ResponseManager.problem(req, res, PROBLEMS.VALIDATION_FAILED, 'Invalid id parameter.');
                 return false;
             }
-            await parseBody(req, res);
+            if ((req.headers['content-type'] ?? '').startsWith('multipart/form-data')) {
+                await parseMultipart(req, res, UPLOAD_LIMIT, UPLOAD_ALLOWED_TYPES, FOLDERS.TMP);
+            } else {
+                await parseBody(req, res);
+            }
             const data = res.locals.body ?? {};
+            const uploadedImage = res.locals.files?.image;
 
-            const allowedFields = ['category', 'nom', 'prix', 'stock', 'origine', 'image'];
+            if (Object.keys(res.locals.files ?? {}).some((field) => field !== 'image')) {
+                ResponseManager.problem(req, res, PROBLEMS.BAD_REQUEST, 'Only the image field is accepted.');
+                return false;
+            }
+
+            const allowedFields = ['category', 'nom', 'prix', 'stock', 'origine'];
             const cleanData = allowedFields.reduce((acc, field) => {
                 if (Object.hasOwn(data, field)) {
                     acc[field] = data[field];
@@ -301,7 +317,15 @@ const VegetableController = {
                 return acc;
             }, {});
 
-            if (Object.keys(cleanData).length === 0) {
+            const errors = Validator.validate(cleanData, {
+                category: { required: false, type: VALIDATOR_TYPES.STRING, min: 1 },
+                nom: { required: false, type: VALIDATOR_TYPES.STRING, min: 1 },
+                prix: { required: false, type: VALIDATOR_TYPES.NUMBER, min: 0.01 },
+                stock: { required: false, type: VALIDATOR_TYPES.INTEGER, min: 0 },
+                origine: { required: false, type: VALIDATOR_TYPES.STRING, min: 1 }
+            });
+
+            if (Object.keys(cleanData).length === 0 && !uploadedImage) {
                 ResponseManager.problem(
                     req,
                     res,
@@ -311,19 +335,50 @@ const VegetableController = {
                 return false;
             }
 
-            const success = await VegetableModel.modifyById(id, cleanData);
-
-            if (success) {
-                res.statusCode = 204;
-                res.removeHeader('Content-Type');
-                res.end();
-                return true;
+            if (Object.keys(errors).length > 0) {
+                ResponseManager.problem(
+                    req,
+                    res,
+                    PROBLEMS.VALIDATION_FAILED,
+                    'Fields are missing or values are invalid.',
+                    { errors }
+                );
+                return false;
             }
 
-            ResponseManager.problem(req, res, PROBLEMS.NOT_FOUND, 'Resource does not exist.');
-            return false;
+            const existing = await VegetableModel.selectById(id);
+            if (!existing) {
+                ResponseManager.problem(req, res, PROBLEMS.NOT_FOUND, 'Resource does not exist.');
+                return false;
+            }
+
+            if (uploadedImage) {
+                destinationFilename = uploadedImage.tempFilename;
+                cleanData.image = destinationFilename;
+                await FileManager.move(
+                    FOLDERS.TMP,
+                    uploadedImage.tempFilename,
+                    FOLDERS.PUBLIC,
+                    destinationFilename
+                );
+            }
+
+            await VegetableModel.modifyById(id, cleanData);
+            updated = true;
+            res.statusCode = 204;
+            res.removeHeader('Content-Type');
+            res.end();
+            return true;
 
         } catch (err) {
+            if (err instanceof ErrorTypes.MimeTypeError) {
+                ResponseManager.problem(req, res, PROBLEMS.UNSUPPORTED_MEDIA_TYPE, err.message);
+                return false;
+            }
+            if (err instanceof ErrorTypes.FileSizeError) {
+                ResponseManager.problem(req, res, PROBLEMS.CONTENT_TOO_LARGE, err.message);
+                return false;
+            }
             if (err instanceof ErrorTypes.DuplicateEntryError) {
                 ResponseManager.problem(
                     req,
@@ -338,6 +393,11 @@ const VegetableController = {
                 return false;
             }
             throw err;
+        } finally {
+            await FileManager.deleteRequestTempFiles(FOLDERS.TMP, res.locals.files);
+            if (!updated && destinationFilename) {
+                await FileManager.deleteFile(FOLDERS.PUBLIC, destinationFilename);
+            }
         }
 
     },
