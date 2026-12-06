@@ -1,12 +1,13 @@
 ﻿import fs from 'node:fs/promises';
 import path from 'node:path';
+import { basename, extname } from 'node:path';
 
 const FileManager = {
 sanitizeFilename : (filename) => {
 
         // 1. Get name and extension separately
-        let ext = extname(filename).toLowerCase();       // ".jpg"
-        let name = basename(filename, ext);                // "my file"
+        let ext = extname(filename).toLowerCase();
+        let name = basename(filename, ext);
 
         // --- EXTENSION SANITIZATION ---
         // Remove null bytes, spaces, and any character that isn't a letter, number, or dot
@@ -57,6 +58,18 @@ sanitizeFilename : (filename) => {
             } else {
                 throw err;
             }
+        }
+    },
+
+    deleteFile: async (folder, filename) => {
+        if (basename(filename) !== filename) {
+            throw new Error('Invalid filename.');
+        }
+
+        try {
+            await fs.unlink(path.join(folder, filename));
+        } catch (err) {
+            if (err.code !== 'ENOENT') throw err;
         }
     },
 

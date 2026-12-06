@@ -1,4 +1,4 @@
-import pool from '#services/db.js';
+import pool from '#infrastructure/db.js';
 import { handleDBError } from '#tools';
 
 const COLUMNS = {

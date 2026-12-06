@@ -81,6 +81,7 @@ const parseMultipart = async (req, res, limits, allowedTypes, tempFolder) => {
                         const tempFilename = `${crypto.randomUUID()}${safeExt}`;
                         const tempPath = path.join(tempFolder, tempFilename);
 
+                        await fs.promises.mkdir(tempFolder, { recursive: true });
                         await fs.promises.writeFile(tempPath, buffer);
 
                         const safeOriginalFilename = FileManager.sanitizeFilename(fileObj.info.filename);

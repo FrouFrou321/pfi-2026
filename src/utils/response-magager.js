@@ -2,12 +2,13 @@ export const ResponseManager = {
 
     send: (req, res, status, data, extraHeaders = {}) => {
 
-        const body = JSON.stringify(data);
+        const body = status === 204 ? '' : JSON.stringify(data);
 
-        const headers = { 
-            'Content-Length': Buffer.byteLength(body),
-            ...extraHeaders
-        };
+        const headers = { ...extraHeaders };
+
+        if (status !== 204) {
+            headers['Content-Length'] = Buffer.byteLength(body);
+        }
 
         if (status === 204) res.removeHeader('Content-Type');
 

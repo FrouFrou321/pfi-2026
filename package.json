@@ -15,6 +15,7 @@
     "#models/*": "./src/models/*",
     "#routes/*": "./src/routes/*",
     "#views/*": "./src/views/*",
+    "#infrastructure/*": "./src/infrastructure/*",
     "#mvc-controllers/*": "./src/controllers/*",
     "#mvc-models/*": "./src/models/*",
     "#mvc-routes/*": "./src/routes/*",

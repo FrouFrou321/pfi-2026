@@ -7,13 +7,15 @@ import { testRoutes } from "#routes/test-routes.js";
 import { vegetableRoutes } from "#routes/vegetable-routes.js";
 import { fruitRoutes } from "#routes/fruit-routes.js";
 import { authRoutes } from "#routes/auth-routes.js";
+import { clientRoutes } from "#routes/client-routes.js";
 
 // Par simplicité nous rassemblons les groupe de routes en une seule variable
 const routes = [
     ...testRoutes,
     ...vegetableRoutes,
     ...fruitRoutes,
-    ...authRoutes
+    ...authRoutes,
+    ...clientRoutes
 ];
 
 const matchRoute = (req, res) => {

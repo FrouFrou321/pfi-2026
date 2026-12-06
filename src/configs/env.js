@@ -7,5 +7,6 @@ export const DB_CONFIG = {
 };
 
 export const JWT_CONFIG = {
-    secret: process.env.JWT_SECRET
+    secret: process.env.JWT_SECRET,
+    lifespan: Number(process.env.JWT_LIFESPAN) || 900
 };

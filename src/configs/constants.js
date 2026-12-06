@@ -1,17 +1,6 @@
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const PROJECT_ROOT = fileURLToPath(new URL('../../', import.meta.url));
-
 export const ROLES = Object.freeze({
     ADMIN: 0,
     CLIENT: 1
-});
-
-export const FOLDERS = Object.freeze({
-    TMP: path.join(os.tmpdir(), 'pfi-2026-uploads'),
-    PUBLIC: path.join(PROJECT_ROOT, 'public')
 });
 
 export const VALIDATOR_TYPES = Object.freeze({
@@ -19,6 +8,7 @@ export const VALIDATOR_TYPES = Object.freeze({
     FLOAT:   'float',
     STRING:  'string',
     BOOLEAN: 'boolean',
+    NUMBER:  'number',
 });
 
 
@@ -44,4 +34,11 @@ export const UPLOAD_ALLOWED_TYPES = [MIME_TYPES.JPEG, MIME_TYPES.PNG, MIME_TYPES
 export const JWT_COOKIE_PARAMS = Object.freeze({
     name: 'token',
     expire:  15
+});
+
+export const REDIS_KEYS = Object.freeze({
+    PRODUCTS: {
+        name: 'products',
+        expire: 10
+    },
 });
